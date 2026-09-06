@@ -87,3 +87,49 @@ class LayerNorm:
         y = self.gamma.data*xhat + self.beta.data
         self.cache = (xhat, std_inv)
         return y
+
+    def backward(self, dy):
+        xhat, std_inv = self.cache
+        D = dy.shape[-1]
+        self.gamma.grad += (dy*xhat).reshape(-1, D).sum(axis=0)
+        self.beta.grad += dy.reshape(-1, D).sum(axis=0)
+
+        dxhat = dy * self.gamma.data
+        dx = (1.0/D) * std_inv * (
+            D*dxhat
+            - dxhat.sum(axis=-1, keepdims=True)
+            - xhat * (dxhat*xhat).sum(axis=-1, keepdims=True)
+        )
+        return dx
+
+    def params(self):
+        return [self.gamma, self.beta]
+
+
+# ---------------------------------------------------------------------------
+# ReLU
+# ---------------------------------------------------------------------------
+class ReLU:
+    def forward(self, x):
+        self.mask = x > 0
+        return x*self.mask
+    def backward(self, dy):
+        return dy*self.mask
+    def params(self):
+        return []
+
+
+# ---------------------------------------------------------------------------
+# Causal multi-head self-attention
+# ---------------------------------------------------------------------------
+class CausalSelfAttention:
+    def __init__(self, d_model, n_heads):
+        assert d_model % n_heads == 0
+        self.d_model = d_model
+        self.n_heads = n_heads
+        self.d_head = d_model // n_heads
+        self.Wq = Linear(d_model, d_model)
+        self.Wk = Linear(d_model, d_model)
+        self.Wv = Linear(d_model, d_model)
+        self.Wo = Linear(d_model, d_model)
+        self.cache = None
