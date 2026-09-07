@@ -206,3 +206,41 @@ class FeedForward:
     def forward(self, x):
         h = self.act.forward(self.fc1.forward(x))
         return self.fc2.forward(h)
+
+    def backward(self, dy):
+        dh = self.fc2.backward(dy)
+        dh = self.act.backward(dh)
+        return self.fc1.backward(dh)
+
+    def params(self):
+        return self.fc1.params() + self.fc2.params()
+
+
+# ---------------------------------------------------------------------------
+# Transformer block: LN -> Attn -> residual -> LN -> FFN -> residual
+# ---------------------------------------------------------------------------
+class Block:
+    def __init__(self, d_model, n_heads, d_hidden):
+        self.ln1 = LayerNorm(d_model)
+        self.attn = CausalSelfAttention(d_model, n_heads)
+        self.ln2 = LayerNorm(d_model)
+        self.ffn = FeedForward(d_model, d_hidden)
+
+    def forward(self, x):
+        a = self.attn.forward(self.ln1.forward(x))
+        x = x + a
+        f = self.ffn.forward(self.ln2.forward(x))
+        x = x + f
+        return x
+
+    def backward(self, dy):
+        df = dy
+        dx_mid_from_ffn = self.ln2.backward(self.ffn.backward(df))
+        dx_mid = dy + dx_mid_from_ffn
+        da = dx_mid
+        dx_in_from_attn = self.ln1.backward(self.attn.backward(da))
+        dx_in = dx_mid + dx_in_from_attn
+        return dx_in
+
+    def params(self):
+        return self.ln1.params()+self.attn.params()+self.ln2.params()+self.ffn.params()
