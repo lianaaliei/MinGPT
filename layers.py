@@ -162,3 +162,47 @@ class CausalSelfAttention:
         out = A @ V  # (B,H,T,d_head)
         merged = self._merge_heads(out)
         y = self.Wo.forward(merged)
+
+        self.cache = (Q, K, V, A, causal_mask, scale)
+        return y
+
+    def backward(self, dy):
+        Q, K, V, A, causal_mask, scale = self.cache
+        dmerged = self.Wo.backward(dy)
+        B, T, D = dmerged.shape
+        dout = self._split_heads(dmerged)  # (B,H,T,d_head)
+
+        dA = dout @ V.transpose(0, 1, 3, 2)     # (B,H,T,T)
+        dV = A.transpose(0, 1, 3, 2) @ dout     # (B,H,T,d_head)
+
+        dscores = A * (dA - (dA*A).sum(axis=-1, keepdims=True))
+        dscores = np.where(causal_mask, 0.0, dscores)
+
+        dQ = (dscores @ K) * scale
+        dK = (dscores.transpose(0, 1, 3, 2) @ Q) * scale
+
+        dQ_merged = self._merge_heads(dQ)
+        dK_merged = self._merge_heads(dK)
+        dV_merged = self._merge_heads(dV)
+
+        dx_q = self.Wq.backward(dQ_merged)
+        dx_k = self.Wk.backward(dK_merged)
+        dx_v = self.Wv.backward(dV_merged)
+        return dx_q + dx_k + dx_v
+
+    def params(self):
+        return self.Wq.params()+self.Wk.params()+self.Wv.params()+self.Wo.params()
+
+
+# ---------------------------------------------------------------------------
+# Feed-forward MLP block
+# ---------------------------------------------------------------------------
+class FeedForward:
+    def __init__(self, d_model, d_hidden):
+        self.fc1 = Linear(d_model, d_hidden)
+        self.act = ReLU()
+        self.fc2 = Linear(d_hidden, d_model)
+
+    def forward(self, x):
+        h = self.act.forward(self.fc1.forward(x))
+        return self.fc2.forward(h)
