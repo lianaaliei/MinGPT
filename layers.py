@@ -133,3 +133,32 @@ class CausalSelfAttention:
         self.Wv = Linear(d_model, d_model)
         self.Wo = Linear(d_model, d_model)
         self.cache = None
+
+    def _split_heads(self, x):
+        B, T, D = x.shape
+        x = x.reshape(B, T, self.n_heads, self.d_head)
+        return x.transpose(0, 2, 1, 3)  # (B, H, T, d_head)
+
+    def _merge_heads(self, x):
+        B, H, T, d = x.shape
+        return x.transpose(0, 2, 1, 3).reshape(B, T, H*d)
+
+    def forward(self, x):
+        B, T, D = x.shape
+        Q = self._split_heads(self.Wq.forward(x))
+        K = self._split_heads(self.Wk.forward(x))
+        V = self._split_heads(self.Wv.forward(x))
+
+        scale = 1.0/np.sqrt(self.d_head)
+        scores = Q @ K.transpose(0, 1, 3, 2) * scale  # (B,H,T,T)
+        causal_mask = np.triu(np.ones((T, T), dtype=bool), k=1)
+        scores = np.where(causal_mask, -1e9, scores)
+
+        scores_max = scores.max(axis=-1, keepdims=True)
+        exp = np.exp(scores - scores_max)
+        exp = np.where(causal_mask, 0.0, exp)
+        A = exp / exp.sum(axis=-1, keepdims=True)
+
+        out = A @ V  # (B,H,T,d_head)
+        merged = self._merge_heads(out)
+        y = self.Wo.forward(merged)
