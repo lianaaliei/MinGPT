@@ -93,3 +93,47 @@ def main():
         if step in (1, 200, 600, 1200, 2500):
             sample = sample_text(model, stoi, itos, prompt="The ", n=150, temperature=0.7, top_k=6)
             checkpoints_text.append((step, sample))
+
+    total_time = time.time()-t0
+    print(f"\nTraining complete in {total_time:.1f}s ({n_steps/total_time:.1f} steps/s)")
+
+    print("\n" + "="*70)
+    print("GENERATED TEXT AT INCREASING TRAINING CHECKPOINTS")
+    print("="*70)
+    for step, sample in checkpoints_text:
+        print(f"\n--- step {step} ---")
+        print(sample)
+
+    fig, ax = plt.subplots(figsize=(9,5))
+    fig.patch.set_facecolor('#0B0F19'); ax.set_facecolor('#131a2b')
+    ax.plot(history["step"], history["train_loss"], color="#22D3EE", label="train loss")
+    ax.plot(history["step"], history["val_loss"], color="#FACC15", label="val loss")
+    ax.axhline(y=np.log(vocab_size), color="#F87171", linestyle="--", linewidth=1,
+               label=f"random guessing (ln({vocab_size})={np.log(vocab_size):.2f})")
+    ax.set_xlabel("Training step", color="white")
+    ax.set_ylabel("Cross-entropy loss (nats)", color="white")
+    ax.set_title("From-Scratch GPT — Training Loss", color="white", fontsize=14)
+    ax.tick_params(colors="white")
+    for s in ax.spines.values(): s.set_color("#333a4d")
+    ax.legend(facecolor="#131a2b", labelcolor="white")
+    fig.tight_layout()
+    fig.savefig("training_loss.png", dpi=130, facecolor="#0B0F19")
+    print("\nSaved training_loss.png")
+
+    print("\n" + "="*70)
+    print("FINAL MODEL — SAMPLES FROM DIFFERENT PROMPTS")
+    print("="*70)
+    for prompt in ["The dragon ", "Then, the ", "The wizard "]:
+        sample = sample_text(model, stoi, itos, prompt=prompt, n=180, temperature=0.7, top_k=6)
+        print(f"\nPrompt: {prompt!r}")
+        print(sample)
+
+    with open("checkpoints_and_samples.txt", "w") as f:
+        f.write("GENERATED TEXT AT INCREASING TRAINING CHECKPOINTS\n" + "="*70 + "\n")
+        for step, sample in checkpoints_text:
+            f.write(f"\n--- step {step} ---\n{sample}\n")
+    print("\nSaved checkpoints_and_samples.txt")
+
+
+if __name__ == "__main__":
+    main()
