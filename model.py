@@ -62,3 +62,48 @@ class GPT:
         T = self._cache['T']
         np.add.at(self.tok_emb.grad, idx, dx)
         self.pos_emb.grad[:T] += dx.sum(axis=0)
+
+    def loss_and_backward(self, idx, targets):
+        logits = self.forward(idx)
+        B, T, V = logits.shape
+        shifted = logits - logits.max(axis=-1, keepdims=True)
+        exp = np.exp(shifted)
+        probs = exp / exp.sum(axis=-1, keepdims=True)
+
+        flat_probs = probs.reshape(B*T, V)
+        flat_targets = targets.reshape(B*T)
+        correct_logprobs = -np.log(np.clip(flat_probs[np.arange(B*T), flat_targets], 1e-12, 1))
+        loss = correct_logprobs.mean()
+
+        dlogits = flat_probs.copy()
+        dlogits[np.arange(B*T), flat_targets] -= 1
+        dlogits /= (B*T)
+        dlogits = dlogits.reshape(B, T, V)
+
+        for p in self.all_params():
+            p.zero_grad()
+        self.backward(dlogits)
+        return loss, probs
+
+    def step(self, lr, t, wd=1e-4):
+        for p in self.all_params():
+            p.adam_step(lr, t, wd=wd)
+
+    @staticmethod
+    def softmax_np(x):
+        x = x - x.max(axis=-1, keepdims=True)
+        e = np.exp(x)
+        return e/e.sum(axis=-1, keepdims=True)
+
+    def generate(self, idx, max_new_tokens, temperature=0.8, top_k=None):
+        for _ in range(max_new_tokens):
+            idx_cond = idx[:, -self.block_size:]
+            logits = self.forward(idx_cond)
+            last = logits[:, -1, :] / temperature
+            if top_k is not None:
+                kth = np.sort(last, axis=-1)[:, -top_k]
+                last = np.where(last < kth[:, None], -1e9, last)
+            probs = self.softmax_np(last)
+            next_id = np.array([[np.random.choice(self.vocab_size, p=probs[b])] for b in range(probs.shape[0])])
+            idx = np.concatenate([idx, next_id], axis=1)
+        return idx
