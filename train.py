@@ -48,3 +48,48 @@ def main():
     vocab_size = len(stoi)
     print(f"Corpus length: {len(text)} chars, vocab size: {vocab_size}")
     print(f"Vocabulary: {''.join(sorted(stoi.keys()))!r}")
+
+    split = int(len(data)*0.9)
+    train_data, val_data = data[:split], data[split:]
+
+    model = GPT(vocab_size=vocab_size, block_size=block_size,
+                d_model=64, n_heads=4, n_layers=3, d_hidden=160)
+    n_params = sum(p.data.size for p in model.all_params())
+    print(f"Model: d_model=64, 4 heads, 3 layers -> {n_params:,} parameters")
+
+    rng = np.random.default_rng(0)
+    batch_size = 32
+    n_steps = 2500
+    lr_max = 3e-3
+    warmup = 100
+
+    history = {"step": [], "train_loss": [], "val_loss": []}
+    checkpoints_text = []
+
+    t0 = time.time()
+    for step in range(1, n_steps+1):
+        lr = lr_max * min(1.0, step/warmup)
+        X, Y = get_batch(train_data, block_size, batch_size, rng)
+        loss, _ = model.loss_and_backward(X, Y)
+        model.step(lr, step)
+
+        if step % 100 == 0 or step == 1:
+            Xv, Yv = get_batch(val_data, block_size, min(batch_size, len(val_data)-block_size-1), rng)
+            vlogits = model.forward(Xv)
+            vshift = vlogits - vlogits.max(axis=-1, keepdims=True)
+            vexp = np.exp(vshift)
+            vprobs = vexp/vexp.sum(axis=-1, keepdims=True)
+            vp = vprobs.reshape(-1, vocab_size)
+            vt = Yv.reshape(-1)
+            val_loss = -np.log(np.clip(vp[np.arange(len(vt)), vt], 1e-12, 1)).mean()
+
+            history["step"].append(step)
+            history["train_loss"].append(loss)
+            history["val_loss"].append(val_loss)
+            elapsed = time.time()-t0
+            print(f"  step {step:5d}/{n_steps}  train_loss {loss:.3f}  val_loss {val_loss:.3f}  "
+                  f"({elapsed:.1f}s elapsed, {step/elapsed:.1f} steps/s)")
+
+        if step in (1, 200, 600, 1200, 2500):
+            sample = sample_text(model, stoi, itos, prompt="The ", n=150, temperature=0.7, top_k=6)
+            checkpoints_text.append((step, sample))
