@@ -90,3 +90,49 @@ def test_layernorm():
     x = rng.normal(0, 1, (3, 5, 8))
     layer = LayerNorm(8)
     check_layer("LayerNorm", layer, x)
+
+def test_relu():
+    x = rng.normal(0, 1, (3, 5, 6))
+    layer = ReLU()
+    check_layer("ReLU", layer, x)
+
+def test_feedforward():
+    x = rng.normal(0, 1, (2, 4, 8))
+    layer = FeedForward(8, 16)
+    check_layer("FeedForward", layer, x)
+
+def test_attention():
+    x = rng.normal(0, 1, (2, 5, 8))
+    layer = CausalSelfAttention(d_model=8, n_heads=2)
+    check_layer("CausalSelfAttention (the hard one)", layer, x)
+
+def test_full_block():
+    x = rng.normal(0, 1, (2, 5, 8))
+    layer = Block(d_model=8, n_heads=2, d_hidden=16)
+    check_layer("Full Transformer Block (LN+Attn+res+LN+FFN+res)", layer, x)
+
+def test_causal_mask_actually_blocks_future():
+    """Gradient w.r.t. an early token's output should be EXACTLY zero for
+    any later token's input, since causal attention must not let
+    information flow backward in time."""
+    x = rng.normal(0, 1, (1, 6, 8))
+    layer = CausalSelfAttention(d_model=8, n_heads=2)
+    out = layer.forward(x)
+    dy = np.zeros_like(out)
+    dy[0, 1, :] = 1.0
+    dx = layer.backward(dy)
+    future_grad_mag = np.abs(dx[0, 2:, :]).max()
+    assert future_grad_mag == 0.0, f"causal mask leak! future grad magnitude = {future_grad_mag}"
+    print(f"  [PASS] causal mask blocks future->past gradient leakage (checked exactly, not approximately)")
+
+
+if __name__ == "__main__":
+    print("Running numerical gradient checks (the ground-truth test for backprop correctness)...\n")
+    test_linear()
+    test_layernorm()
+    test_relu()
+    test_feedforward()
+    test_attention()
+    test_full_block()
+    test_causal_mask_actually_blocks_future()
+    print("\nALL GRADIENT CHECKS PASSED. The backward passes are verified correct.")
