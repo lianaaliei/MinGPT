@@ -59,3 +59,34 @@ def check_layer(name, layer, x, n_samples=25):
         err = rel_error(num, ana)
         max_err = max(max_err, err)
     assert max_err < 1e-3, f"{name}: dL/dx rel error {max_err:.2e} too large"
+
+    for p_i, p in enumerate(layer.params()):
+        def loss_p():
+            return np.sum(layer.forward(x) * dy)
+        flat = list(np.ndindex(p.data.shape))
+        sample = [flat[i] for i in rng.choice(len(flat), min(n_samples, len(flat)), replace=False)]
+        max_perr = 0.0
+        for idx in sample:
+            orig = p.data[idx]
+            eps = 1e-5
+            p.data[idx] = orig+eps; fplus = loss_p()
+            p.data[idx] = orig-eps; fminus = loss_p()
+            p.data[idx] = orig
+            num = (fplus-fminus)/(2*eps)
+            ana = p.grad[idx]
+            err = rel_error(num, ana)
+            max_perr = max(max_perr, err)
+        assert max_perr < 1e-3, f"{name}: param[{p_i}] grad rel error {max_perr:.2e} too large"
+
+    print(f"  [PASS] {name}: dL/dx max_rel_err={max_err:.2e}, all params within tolerance")
+
+
+def test_linear():
+    x = rng.normal(0, 1, (3, 5, 7))
+    layer = Linear(7, 4)
+    check_layer("Linear", layer, x)
+
+def test_layernorm():
+    x = rng.normal(0, 1, (3, 5, 8))
+    layer = LayerNorm(8)
+    check_layer("LayerNorm", layer, x)
