@@ -112,7 +112,7 @@ def main():
                label=f"random guessing (ln({vocab_size})={np.log(vocab_size):.2f})")
     ax.set_xlabel("Training step", color="white")
     ax.set_ylabel("Cross-entropy loss (nats)", color="white")
-    ax.set_title("From-Scratch GPT — Training Loss", color="white", fontsize=14)
+    ax.set_title("From-Scratch GPT · Training Loss", color="white", fontsize=14)
     ax.tick_params(colors="white")
     for s in ax.spines.values(): s.set_color("#333a4d")
     ax.legend(facecolor="#131a2b", labelcolor="white")
@@ -121,7 +121,7 @@ def main():
     print("\nSaved training_loss.png")
 
     print("\n" + "="*70)
-    print("FINAL MODEL — SAMPLES FROM DIFFERENT PROMPTS")
+    print("FINAL MODEL · SAMPLES FROM DIFFERENT PROMPTS")
     print("="*70)
     for prompt in ["The dragon ", "Then, the ", "The wizard "]:
         sample = sample_text(model, stoi, itos, prompt=prompt, n=180, temperature=0.7, top_k=6)
