@@ -1,5 +1,5 @@
 """
-test_gradients.py — Numerical gradient checking.
+test_gradients.py: Numerical gradient checking.
 
 This is THE standard way to verify a from-scratch backward pass is
 mathematically correct, especially for something as easy to get subtly
@@ -8,7 +8,7 @@ gradient via backward(), then independently estimate the same gradient
 via central finite differences (nudge one parameter up and down by a tiny
 epsilon, see how the loss moves), and require them to match closely. If
 attention's backward pass had a sign error or a wrong axis anywhere, this
-test would fail immediately and unambiguously — there is no way to fake
+test would fail immediately and unambiguously: there is no way to fake
 passing a gradient check.
 """
 import numpy as np
@@ -18,7 +18,7 @@ rng = np.random.default_rng(42)
 
 
 def rel_error(a, b, floor=1e-6):
-    """Relative error with an absolute floor — when both the analytic and
+    """Relative error with an absolute floor: when both the analytic and
     numeric gradient are near machine epsilon (which genuinely happens,
     e.g. attention's K-bias gradient vanishes because softmax is shift-
     invariant), plain relative error is numerically meaningless noise,
@@ -29,7 +29,7 @@ def rel_error(a, b, floor=1e-6):
 def check_layer(name, layer, x, n_samples=25):
     """Random upstream gradient dy, verify dL/dx and every parameter's
     dL/dparam against numerical estimates, where L = sum(out * dy_fixed)
-    for a fixed random dy_fixed (the 'directional derivative' trick —
+    for a fixed random dy_fixed (the 'directional derivative' trick,
     validates the full Jacobian-vector product backward() computes)."""
     out = layer.forward(x)
     dy = rng.normal(0, 1, out.shape)

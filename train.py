@@ -1,5 +1,5 @@
 """
-train.py — Train the from-scratch GPT on the synthetic corpus, tracking
+train.py: Train the from-scratch GPT on the synthetic corpus, tracking
 loss and sampling generated text at increasing checkpoints so you can
 watch it go from random noise to structured (if simple) sentences.
 """

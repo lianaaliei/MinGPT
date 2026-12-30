@@ -1,12 +1,12 @@
 """
-layers.py — The building blocks of a Transformer, implemented from scratch.
+layers.py: The building blocks of a Transformer, implemented from scratch.
 
 Every layer here has a hand-derived forward pass AND backward pass (no
 autograd, no PyTorch). This includes the hardest one: causal multi-head
 self-attention, whose backward pass requires differentiating through a
 softmax that sits between two matrix multiplications. Every layer is
 verified against numerical gradients in test_gradients.py before anything
-is trained on top of it — this file should not be trusted by inspection,
+is trained on top of it: this file should not be trusted by inspection,
 it's trusted because the gradient checks pass.
 """
 

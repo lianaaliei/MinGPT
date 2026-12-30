@@ -1,5 +1,5 @@
 """
-model.py — A GPT-style decoder-only Transformer language model, assembled
+model.py: A GPT-style decoder-only Transformer language model, assembled
 from the gradient-checked layers in layers.py.
 
 Architecture: token embedding + learned positional embedding -> N

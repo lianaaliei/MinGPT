@@ -1,9 +1,9 @@
 """
-corpus.py — A synthetic, self-authored text corpus for training the
+corpus.py: A synthetic, self-authored text corpus for training the
 character-level model. Built from simple sentence templates so the model
 has real, learnable structure (word boundaries, common short words,
 simple subject-verb-object grammar, repeated phrases) to pick up on within
-a short CPU training run — while being entirely original text, not sourced
+a short CPU training run: while being entirely original text, not sourced
 from any book or existing work.
 """
 import random
